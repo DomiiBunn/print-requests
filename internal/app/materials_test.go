@@ -204,6 +204,22 @@ func TestAFormWithoutNoPreferenceOffersOnlyTheStock(t *testing.T) {
 	}
 }
 
+func TestSpoolSyncIsReadWhenMaterialsIsNotThere(t *testing.T) {
+	h := newHarness(t, nil)
+	h.svc.Calls = &stockCaller{answer: func(p routesapi.CallParams) (routesapi.Response, error) {
+		if p.Module != app.SpoolSyncModule {
+			return routesapi.Response{}, errors.New("routesapi: the module is not available")
+		}
+
+		return spools([]map[string]any{spool(jetBlack, "Prusament", "PLA Jet Black", "PLA", 800)}, nil), nil
+	}}
+
+	catalog := h.svc.Materials(context.Background())
+	if !catalog.Ready || catalog.Choices[len(catalog.Choices)-1].Name != "Prusament PLA Jet Black" {
+		t.Fatalf("got %+v", catalog)
+	}
+}
+
 // photo is a 1000×500 PNG: clear on the left, red on the right.
 func photo(t *testing.T) []byte {
 	t.Helper()

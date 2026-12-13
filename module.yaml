@@ -25,9 +25,11 @@ require:
 
 suggest:
   com.github.aux.prusa3d.materials: "Offers the materials you have spools of on the request form, with their photos"
+  com.github.aux.spool-sync.connect-plugin: "Offers your SpoolSync spools on the request form when Materials is not installed"
   com.github.aux.prusa3d.server-slicing: "Slices each model for automatic print-time and filament estimates"
 calls:
   - com.github.aux.prusa3d.materials
+  - com.github.aux.spool-sync.connect-plugin
   - com.github.aux.prusa3d.server-slicing
 
 needs:

@@ -22,6 +22,10 @@ import (
 // place the materials and their stock are kept.
 const MaterialsModule = "com.github.aux.prusa3d.materials"
 
+// SpoolSyncModule is SpoolSync's extension, which answers GET /spools as
+// Materials does and is read when Materials is not there.
+const SpoolSyncModule = "com.github.aux.spool-sync.connect-plugin"
+
 // Caller makes a call to another module's routes.
 type Caller interface {
 	Call(ctx context.Context, params routesapi.CallParams) (routesapi.Response, error)
@@ -71,15 +75,22 @@ func (s *Service) materialsCatalog(ctx context.Context) Catalog {
 		return s.stock.catalog
 	}
 
-	catalog, err := s.readStock(ctx)
+	from := "Prusa's Materials extension"
+	catalog, err := s.readStock(ctx, MaterialsModule)
+
+	if unavailable(err) {
+		if fallback, fallbackErr := s.readStock(ctx, SpoolSyncModule); !unavailable(fallbackErr) {
+			from, catalog, err = "The SpoolSync extension", fallback, fallbackErr
+		}
+	}
 
 	switch {
-	case err != nil && strings.Contains(err.Error(), "not available"):
+	case unavailable(err):
 		catalog = Catalog{Detail: "Prusa's Materials extension is not installed or not running. Install it from Extensions and add your spools there."}
 	case err != nil:
-		catalog = Catalog{Detail: "Prusa's Materials extension did not answer: " + err.Error()}
+		catalog = Catalog{Detail: from + " did not answer: " + err.Error()}
 	case len(catalog.Choices) == 0:
-		catalog = Catalog{Detail: "Prusa's Materials extension holds no spools in stock yet. Add your spools there and the form offers them."}
+		catalog = Catalog{Detail: from + " holds no spools in stock yet. Add your spools there and the form offers them."}
 	default:
 		catalog.Ready = true
 	}
@@ -88,6 +99,11 @@ func (s *Service) materialsCatalog(ctx context.Context) Catalog {
 	s.stock.catalog = catalog
 
 	return catalog
+}
+
+// unavailable is whether the called module is not installed or not running.
+func unavailable(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "not available")
 }
 
 // spoolRow is one spool as the Materials extension answers it. photo and
@@ -105,7 +121,7 @@ type spoolRow struct {
 	URL          string    `json:"url"`
 }
 
-func (s *Service) readStock(ctx context.Context) (Catalog, error) {
+func (s *Service) readStock(ctx context.Context, module string) (Catalog, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
@@ -114,7 +130,7 @@ func (s *Service) readStock(ctx context.Context) (Catalog, error) {
 
 	for page := 0; page < 20; page++ {
 		answer, err := s.Calls.Call(ctx, routesapi.CallParams{
-			Module: MaterialsModule, Method: http.MethodGet, Path: "/spools",
+			Module: module, Method: http.MethodGet, Path: "/spools",
 			Query: "limit=100&offset=" + strconv.Itoa(offset),
 		})
 		if err != nil {

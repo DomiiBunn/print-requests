@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Without Prusa's Materials extension, the form offers the spools of the
+  SpoolSync extension.
+
 ## 0.1.3
 
 - Every staff route refuses a request the Connect server did not sign in,

@@ -130,6 +130,10 @@ with Connect make it better:
   it, the form has no materials to offer.
 - **Server slicing** gives automatic print-time and filament estimates.
 
+Without Materials, the form offers the spools of the
+[SpoolSync extension](https://github.com/Spool-Sync/connect-plugin) instead,
+when that is installed.
+
 **From the Extensions page.** Once the extension is listed on the
 [Prusa Plugin Marketplace](https://plugin-marketplace.prusa3d.com/connect),
 open **Settings → Extensions** in Connect and install **Print requests**.
@@ -153,7 +157,7 @@ When you install, Connect asks you to approve:
 - **listen tcp 8090** for the request page;
 - uploads of up to 512 MiB for models, projects and G-code;
 - following, starting and cancelling the prints it sends;
-- calls to Materials and Server slicing;
+- calls to Materials, SpoolSync and Server slicing;
 - the mail server, and your own Connect address for camera snapshots, as
   outside connections.
 
