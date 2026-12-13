@@ -221,22 +221,28 @@ func (m *module) status() map[string]any {
 	catalog := m.svc.Materials(m.ctx)
 	estimates, why := m.svc.EstimatesReady(m.ctx)
 
+	source := "materials"
+	if values.SpoolSyncEnabled() {
+		source = "spoolsync"
+	}
+
 	return map[string]any{
-		"version":         string(release),
-		"portal_port":     m.port,
-		"portal_url":      values.PortalURL,
-		"portal_error":    m.portalErr,
-		"mail":            values.MailEnabled(),
-		"sign_in":         values.LinkMail(),
-		"mail_error":      mailError,
-		"confirming":      values.Confirming(),
-		"allowed_domains": values.AllowedDomains,
-		"cameras":         values.CamerasEnabled(),
-		"materials":       catalog.Ready,
-		"materials_note":  catalog.Detail,
-		"estimates":       estimates,
-		"estimates_note":  why,
-		"profile":         m.svc.Profile(),
+		"version":          string(release),
+		"portal_port":      m.port,
+		"portal_url":       values.PortalURL,
+		"portal_error":     m.portalErr,
+		"mail":             values.MailEnabled(),
+		"sign_in":          values.LinkMail(),
+		"mail_error":       mailError,
+		"confirming":       values.Confirming(),
+		"allowed_domains":  values.AllowedDomains,
+		"cameras":          values.CamerasEnabled(),
+		"materials":        catalog.Ready,
+		"materials_note":   catalog.Detail,
+		"materials_source": source,
+		"estimates":        estimates,
+		"estimates_note":   why,
+		"profile":          m.svc.Profile(),
 	}
 }
 

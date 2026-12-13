@@ -33,8 +33,9 @@ never need an account in Connect.
   infill, supports, copies and a note, for all parts at once or for one part.
   Each model turns in 3D as soon as it is uploaded.
 - **Materials you actually have.** The form offers the materials you hold
-  spools of in Prusa's Materials extension, with their colours, a search box
-  and type filters. Requesters pick a first choice and backups, or no
+  spools of in Prusa's Materials extension, or in a
+  [SpoolSync](#materials-from-spoolsync) server, with their colours, a search
+  box and type filters. Requesters pick a first choice and backups, or no
   preference.
 - **Estimates before sending.** With Prusa's server-slicing extension, the
   page slices each model and shows print time and filament, on request and
@@ -127,7 +128,8 @@ You need **Prusa Connect v0.1.0-beta.3 or newer**. Two extensions that ship
 with Connect make it better:
 
 - **Materials** offers the materials you hold spools of on the form. Without
-  it, the form has no materials to offer.
+  it, or a [SpoolSync server](#materials-from-spoolsync) instead, the form has
+  no materials to offer.
 - **Server slicing** gives automatic print-time and filament estimates.
 
 **From the Extensions page.** Once the extension is listed on the
@@ -154,8 +156,8 @@ When you install, Connect asks you to approve:
 - uploads of up to 512 MiB for models, projects and G-code;
 - following, starting and cancelling the prints it sends;
 - calls to Materials and Server slicing;
-- the mail server, and your own Connect address for camera snapshots, as
-  outside connections.
+- the mail server, your SpoolSync server if you set one, and your own Connect
+  address for camera snapshots, as outside connections.
 
 ## Set it up
 
@@ -165,8 +167,9 @@ When you install, Connect asks you to approve:
    Put a reverse proxy with HTTPS in front of port 8090.
 2. **Mail.** Set the `smtp_*` keys (with `portal_url` from step 1) so requesters get
    their links and updates by e-mail and can sign in, and `staff_emails` so you hear about new requests.
-3. **Materials.** Install Materials and add your spools. The form offers what
-   is in stock.
+3. **Materials.** Install Materials and add your spools, or
+   [connect SpoolSync](#materials-from-spoolsync). The form offers what is in
+   stock.
 4. **The form.** Adjust the questions, introduction and terms on the **Form**
    tab, and press **Open the portal** to see it as requesters do.
 5. **Estimates.** With Server slicing installed, estimates work at once with a
@@ -181,6 +184,35 @@ When you install, Connect asks you to approve:
    create an API credential with the **read** scope as that account, and put
    it in `camera_token`. A requester sees a snapshot of a printer only while it
    prints one of their parts.
+
+## Materials from SpoolSync
+
+[SpoolSync](https://www.spool-sync.com) is a self-hosted filament inventory. If
+you track your spools there, the form can offer those instead of the Materials
+extension's.
+
+1. In SpoolSync, create an API token with the **`spools:view`** permission and
+   no other. A SpoolSync user can give a token only permissions they hold.
+2. In the extension's settings, set `spoolsync_url` to the address of the
+   SpoolSync web app, such as `https://spools.example.com`, and
+   `spoolsync_token` to the token. Use `https` unless the two share a network
+   you trust: the token travels with every read.
+3. Open **Materials & setup**. The Materials card reads **From SpoolSync** and
+   lists what the form offers, or says why it offers nothing.
+
+The stock is read at most once a minute. It is one source or the other: while
+`spoolsync_url` is set, the Materials extension is not read.
+
+- A spool counts while it is neither spent nor archived, has arrived (its order
+  status is not *ordered*) and has filament left: its current weight less its
+  core weight.
+- A choice is named by brand, material, filament name and colour, such as
+  *Example PLA Basic Black*, without repeating a word the filament name already
+  says. Spools whose names come out the same are one choice.
+- A spool in a holder attached to a printer counts as loaded.
+- SpoolSync keeps no pictures of materials, so the form shows colour swatches.
+- A request keeps the material names it was made with. After you change the
+  source, older requests may name materials the form no longer offers.
 
 ## Day to day
 
@@ -213,6 +245,7 @@ Settings → Extensions → Print requests → Settings, in Connect.
 | `staff_emails` | Addresses told about each new request. |
 | `smtp_host`, `smtp_port`, `smtp_username`, `smtp_password`, `smtp_from` | The mail server. Port 465 uses TLS, others STARTTLS. E-mail sign-in is on only while `smtp_host` and `portal_url` are both set; without them requesters use their tracking links. |
 | `camera_token` | A read-only Connect API credential, for camera snapshots on tracking pages. |
+| `spoolsync_url`, `spoolsync_token` | A [SpoolSync server](#materials-from-spoolsync) to take the materials from, and an API token with `spools:view`. Empty uses the Materials extension. |
 | `estimate_storage` | The Connect storage automatic estimates slice into. Empty turns them off. |
 | `core_url` | Where the extension reaches Connect for camera snapshots. |
 
@@ -279,7 +312,7 @@ go test ./...                    # the Go half
 | Path | What it holds |
 | --- | --- |
 | `main.go`, `estimator.go` | The handshake with Connect, the settings and the wiring. |
-| `internal/app` | Requests, the form, materials, estimates, beds, checks, e-mail and views. |
+| `internal/app` | Requests, the form, materials (from Materials or SpoolSync), estimates, beds, checks, e-mail and views. |
 | `internal/portal` | The request page on its own port, with its built pages in `static/`. |
 | `internal/staff` | The staff routes and the PrusaLink upload routes. |
 | `internal/estimate` | Models to 3MF projects, slicing through server slicing, previews. |

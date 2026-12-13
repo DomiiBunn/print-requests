@@ -307,6 +307,8 @@ export interface Status {
   cameras: boolean;
   materials: boolean;
   materials_note: string;
+  /** Where the materials come from: Prusa's Materials extension, or SpoolSync with spoolsync_url set. */
+  materials_source: 'materials' | 'spoolsync';
   estimates: boolean;
   estimates_note: string;
   profile?: { name: string; summary: string; by: string; at: string } | null;

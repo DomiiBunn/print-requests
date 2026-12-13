@@ -42,7 +42,8 @@ Open `http://<server>:8080/` and answer the setup wizard.
 In Connect, open **Settings → Extensions**.
 
 1. Install **Materials** and add your spools there, so the form can offer
-   them.
+   them. If you keep them in SpoolSync, set `spoolsync_url` instead; see the
+   [README](../README.md#materials-from-spoolsync).
 2. Install **Server slicing** for automatic estimates.
 3. Install **Print requests** and approve what it asks for:
    - a data folder for its records and the uploaded models;
@@ -50,7 +51,8 @@ In Connect, open **Settings → Extensions**.
    - uploads of up to 512 MiB for models, projects and G-code;
    - following, starting and cancelling the prints it sends;
    - calls to Materials and Server slicing;
-   - the mail server as an outside connection.
+   - the mail server, and your SpoolSync server if you set one, as outside
+     connections.
 
 Then open its **Settings** and set at least `service_name`, `portal_url`,
 `allowed_domains` and the `smtp_*` keys. The **Materials & setup** tab on the

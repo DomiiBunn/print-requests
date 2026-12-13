@@ -191,3 +191,23 @@ func TestLive(t *testing.T) {
 
 	wg.Wait()
 }
+
+func TestSpoolSyncIsOnWithItsAddress(t *testing.T) {
+	sent := valid()
+
+	off, err := Read(sent)
+	if err != nil || off.SpoolSyncEnabled() {
+		t.Fatalf("got %v %v", off.SpoolSyncEnabled(), err)
+	}
+
+	sent.SpoolSyncURL, sent.SpoolSyncToken = " https://spools.example.com/ ", " ss_token\n"
+
+	on, err := Read(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !on.SpoolSyncEnabled() || on.SpoolSyncURL != "https://spools.example.com" || on.SpoolSyncToken != "ss_token" {
+		t.Errorf("got %q %q", on.SpoolSyncURL, on.SpoolSyncToken)
+	}
+}

@@ -146,6 +146,7 @@ export const status = (over: Partial<Status> = {}): Status => ({
   cameras: true,
   materials: true,
   materials_note: '',
+  materials_source: 'materials',
   estimates: true,
   estimates_note: '',
   profile: null,

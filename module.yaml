@@ -85,6 +85,12 @@ egress:
     why: Sends sign-in links, tracking links and status changes by e-mail.
     sends: The requester's e-mail address, the request number, its status and staff comments.
 
+  - option: spoolsync_url
+    ports: [80, 443, 3000]
+    from: process
+    why: Reads the spools in stock from a SpoolSync server for the materials on the form, when spoolsync_url is set.
+    sends: The SpoolSync API token. Nothing about requests or requesters.
+
   - option: core_url
     from: process
     why: Reads a snapshot of the camera of a printer while it prints a requester's part, with camera_token.
@@ -156,6 +162,14 @@ options:
     type: string
     default: "local"
     summary: The Connect storage automatic estimates slice into, through the server-slicing extension. The module writes its projects and the sliced G-code to a print-requests-estimates folder there. Empty turns automatic estimates off.
+  - key: spoolsync_url
+    type: string
+    default: ""
+    summary: The address of a SpoolSync server, such as https://spools.example.com. Set, the form offers the materials of its spools instead of those in the Materials extension. Empty uses the Materials extension.
+  - key: spoolsync_token
+    type: secret
+    default: ""
+    summary: A SpoolSync API token with the spools:view permission and no other.
   - key: core_url
     type: string
     default: "http://127.0.0.1:8080"

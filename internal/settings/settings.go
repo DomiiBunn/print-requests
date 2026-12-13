@@ -29,6 +29,8 @@ type Sent struct {
 	CameraToken         string   `json:"camera_token"`
 	CoreURL             string   `json:"core_url"`
 	EstimateStorage     string   `json:"estimate_storage"`
+	SpoolSyncURL        string   `json:"spoolsync_url"`
+	SpoolSyncToken      string   `json:"spoolsync_token"`
 }
 
 // Values is Sent after it was checked and cleaned.
@@ -78,6 +80,9 @@ func Read(sent Sent) (Values, error) {
 	sent.CoreURL = strings.TrimRight(strings.TrimSpace(sent.CoreURL), "/")
 	sent.EstimateStorage = strings.TrimSpace(sent.EstimateStorage)
 
+	sent.SpoolSyncURL = strings.TrimRight(strings.TrimSpace(sent.SpoolSyncURL), "/")
+	sent.SpoolSyncToken = strings.TrimSpace(sent.SpoolSyncToken)
+
 	if sent.CoreURL == "" {
 		sent.CoreURL = "http://127.0.0.1:8080"
 	}
@@ -103,6 +108,10 @@ func (v Values) Confirming() bool { return v.RequireConfirmation && v.LinkMail()
 
 // CamerasEnabled is whether the portal shows camera snapshots.
 func (v Values) CamerasEnabled() bool { return v.CameraToken != "" }
+
+// SpoolSyncEnabled is whether the form's materials come from a SpoolSync
+// server rather than Prusa's Materials extension.
+func (v Values) SpoolSyncEnabled() bool { return v.SpoolSyncURL != "" }
 
 // DomainAllowed says whether an e-mail address may submit and sign in.
 func (v Values) DomainAllowed(email string) bool {

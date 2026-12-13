@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The form's materials can come from a [SpoolSync](https://www.spool-sync.com)
+  server: set `spoolsync_url` and `spoolsync_token`. Without them they come
+  from Prusa's Materials extension, as before.
+
 ## 0.1.3
 
 - Every staff route refuses a request the Connect server did not sign in,

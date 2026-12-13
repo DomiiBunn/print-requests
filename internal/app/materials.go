@@ -18,8 +18,9 @@ import (
 	"github.com/uf-cpe-design-lab/print-requests/internal/store"
 )
 
-// MaterialsModule is the namespace of Prusa's Materials extension, the one
-// place the materials and their stock are kept.
+// MaterialsModule is the namespace of Prusa's Materials extension, where the
+// materials and their stock are kept unless spoolsync_url names a SpoolSync
+// server instead.
 const MaterialsModule = "com.github.aux.prusa3d.materials"
 
 // Caller makes a call to another module's routes.
@@ -31,7 +32,7 @@ type Caller interface {
 type Choice struct {
 	Name    string  `json:"name"`            // what a request keeps; store.AnyMaterial for no preference
 	Label   string  `json:"label,omitempty"` // what people read when it is not the name
-	ID      string  `json:"id,omitempty"`    // the material's uuid in the Materials extension
+	ID      string  `json:"id,omitempty"`    // the material's uuid where the stock is kept
 	Type    string  `json:"type,omitempty"`
 	Color   string  `json:"color,omitempty"` // #rrggbbaa
 	Spools  int     `json:"spools,omitempty"`
@@ -43,32 +44,55 @@ type Choice struct {
 	URL     string  `json:"url,omitempty"`   // the product page
 }
 
-// Catalog is what the Materials extension holds, and why it holds nothing.
+// Catalog is what the stock holds, and why it holds nothing.
 type Catalog struct {
-	Ready   bool     `json:"ready"` // the Materials extension answered with spools in stock
+	Ready   bool     `json:"ready"` // the stock answered with spools in it
 	Detail  string   `json:"detail,omitempty"`
 	Choices []Choice `json:"choices"`
 }
 
-// stock caches what the Materials extension answered.
+// stock caches what the Materials extension or SpoolSync answered.
 type stock struct {
 	mu      sync.Mutex
 	at      time.Time
+	source  string // the SpoolSync address and token it was read with, "" for the Materials extension
 	catalog Catalog
 }
 
 const stockTTL = time.Minute
 
 func (s *Service) materialsCatalog(ctx context.Context) Catalog {
-	if s.Calls == nil {
-		return Catalog{Detail: "This server lets the module call no other module, so it cannot read Prusa's Materials extension."}
+	values := s.Settings()
+
+	source := ""
+	if values.SpoolSyncEnabled() {
+		source = values.SpoolSyncURL + "\x00" + values.SpoolSyncToken
 	}
 
 	s.stock.mu.Lock()
 	defer s.stock.mu.Unlock()
 
-	if time.Since(s.stock.at) < stockTTL {
+	// A change of the settings reads the new source at once.
+	if source == s.stock.source && time.Since(s.stock.at) < stockTTL {
 		return s.stock.catalog
+	}
+
+	var catalog Catalog
+	if values.SpoolSyncEnabled() {
+		catalog = s.spoolSyncCatalog(ctx, values.SpoolSyncURL, values.SpoolSyncToken)
+	} else {
+		catalog = s.extensionCatalog(ctx)
+	}
+
+	s.stock.at, s.stock.source, s.stock.catalog = time.Now(), source, catalog
+
+	return catalog
+}
+
+// extensionCatalog reads the stock of Prusa's Materials extension.
+func (s *Service) extensionCatalog(ctx context.Context) Catalog {
+	if s.Calls == nil {
+		return Catalog{Detail: "This server lets the module call no other module, so it cannot read Prusa's Materials extension."}
 	}
 
 	catalog, err := s.readStock(ctx)
@@ -83,9 +107,6 @@ func (s *Service) materialsCatalog(ctx context.Context) Catalog {
 	default:
 		catalog.Ready = true
 	}
-
-	s.stock.at = time.Now()
-	s.stock.catalog = catalog
 
 	return catalog
 }
@@ -109,7 +130,8 @@ func (s *Service) readStock(ctx context.Context) (Catalog, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	groups := map[string]*Choice{}
+	var rows []spoolRow
+
 	offset := 0
 
 	for page := 0; page < 20; page++ {
@@ -133,36 +155,46 @@ func (s *Service) readStock(ctx context.Context) (Catalog, error) {
 			return Catalog{}, fmt.Errorf("GET /spools: %w", err)
 		}
 
-		for _, spool := range body.Spools {
-			if spool.ArchivedAt != nil || spool.Remaining <= 0 {
-				continue
-			}
-
-			name := strings.TrimSpace(spool.BrandName + " " + spool.MaterialName)
-			if name == "" {
-				continue
-			}
-
-			group, ok := groups[name]
-			if !ok {
-				group = &Choice{Name: name, ID: spool.MaterialUUID, Type: spool.Type, Color: opaque(spool.Color), InStock: true,
-					Photo: spool.Photo && spool.MaterialUUID != "", URL: spool.URL}
-				groups[name] = group
-			}
-
-			group.Spools++
-			group.Grams += spool.Remaining
-
-			if spool.Tool != nil {
-				group.Loaded++
-			}
-		}
+		rows = append(rows, body.Spools...)
 
 		if body.Next == nil {
 			break
 		}
 
 		offset = *body.Next
+	}
+
+	return groupStock(rows), nil
+}
+
+// groupStock makes one choice of the spools of each material that are in
+// stock: not archived, with filament left.
+func groupStock(rows []spoolRow) Catalog {
+	groups := map[string]*Choice{}
+
+	for _, spool := range rows {
+		if spool.ArchivedAt != nil || spool.Remaining <= 0 {
+			continue
+		}
+
+		name := strings.TrimSpace(spool.BrandName + " " + spool.MaterialName)
+		if name == "" {
+			continue
+		}
+
+		group, ok := groups[name]
+		if !ok {
+			group = &Choice{Name: name, ID: spool.MaterialUUID, Type: spool.Type, Color: opaque(spool.Color), InStock: true,
+				Photo: spool.Photo && spool.MaterialUUID != "", URL: spool.URL}
+			groups[name] = group
+		}
+
+		group.Spools++
+		group.Grams += spool.Remaining
+
+		if spool.Tool != nil {
+			group.Loaded++
+		}
 	}
 
 	catalog := Catalog{}
@@ -172,7 +204,7 @@ func (s *Service) readStock(ctx context.Context) (Catalog, error) {
 
 	sort.Slice(catalog.Choices, func(i, j int) bool { return catalog.Choices[i].Name < catalog.Choices[j].Name })
 
-	return catalog, nil
+	return catalog
 }
 
 // AnyLabel answers what the form calls no preference, or "" when it offers
@@ -215,7 +247,8 @@ func (s *Service) MaterialNames() []string {
 
 // materialPhoto fetches a material's photo from the Materials extension.
 func (s *Service) materialPhoto(ctx context.Context, id string) ([]byte, error) {
-	if s.Calls == nil {
+	// SpoolSync keeps no photos, and its ids mean nothing to the extension.
+	if s.Calls == nil || s.Settings().SpoolSyncEnabled() {
 		return nil, ErrNotFound
 	}
 

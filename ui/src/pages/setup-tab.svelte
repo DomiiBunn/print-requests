@@ -80,6 +80,8 @@
     }
   };
 
+  const spoolSync = $derived(status?.materials_source === 'spoolsync');
+
   const onOff = (on: boolean, failing = false) => (failing ? 'destructive' : on ? 'success' : 'secondary');
 </script>
 
@@ -230,17 +232,25 @@
       <CardHeader>
         <CardTitle class="flex items-center gap-2">
           Materials
-          <Badge variant={catalog?.ready ? 'success' : 'warning'}>{catalog?.ready ? 'From Prusa Materials' : 'None in stock'}</Badge>
+          <Badge variant={catalog?.ready ? 'success' : 'warning'}>{catalog?.ready ? (spoolSync ? 'From SpoolSync' : 'From Prusa Materials') : 'None in stock'}</Badge>
         </CardTitle>
-        <CardDescription>
-          The form offers every material with a spool in stock in Prusa's Materials extension, with its colour and catalogue photo.
-          Add spools and manage the stock there.
-        </CardDescription>
-        <div>
-          <Button variant="secondary" size="sm" onclick={() => (location.href = '/m/com.github.aux.prusa3d.materials/materials')}>
-            <ExternalIcon aria-hidden="true" /> Open Materials
-          </Button>
-        </div>
+        {#if spoolSync}
+          <CardDescription>
+            The form offers every material with a spool in stock in the SpoolSync server at <code>spoolsync_url</code>, with
+            its colour. Add spools and manage the stock there, and clear <code>spoolsync_url</code> to use Prusa's Materials
+            extension instead.
+          </CardDescription>
+        {:else}
+          <CardDescription>
+            The form offers every material with a spool in stock in Prusa's Materials extension, with its colour and catalogue photo.
+            Add spools and manage the stock there.
+          </CardDescription>
+          <div>
+            <Button variant="secondary" size="sm" onclick={() => (location.href = '/m/com.github.aux.prusa3d.materials/materials')}>
+              <ExternalIcon aria-hidden="true" /> Open Materials
+            </Button>
+          </div>
+        {/if}
       </CardHeader>
       <CardContent class="flex flex-col gap-4">
         {#if catalog?.detail}
@@ -254,7 +264,7 @@
                 <TableHead>Spools</TableHead>
                 <TableHead>Left</TableHead>
                 <TableHead>Loaded</TableHead>
-                <TableHead>Photo</TableHead>
+                {#if !spoolSync}<TableHead>Photo</TableHead>{/if}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -264,13 +274,15 @@
                   <TableCell class="tabular-nums">{c.spools ?? '—'}</TableCell>
                   <TableCell class="tabular-nums">{c.grams ? `${(c.grams / 1000).toFixed(1)} kg` : '—'}</TableCell>
                   <TableCell class="tabular-nums">{c.loaded ?? 0}</TableCell>
-                  <TableCell>
-                    {#if c.photo && c.id}
-                      <img src={api.imageUrl(c.id)} alt="Photo of {c.name}" class="size-9 rounded-input border border-border bg-white object-contain" loading="lazy" />
-                    {:else}
-                      <span class="text-xs text-muted-foreground">None in the catalogue</span>
-                    {/if}
-                  </TableCell>
+                  {#if !spoolSync}
+                    <TableCell>
+                      {#if c.photo && c.id}
+                        <img src={api.imageUrl(c.id)} alt="Photo of {c.name}" class="size-9 rounded-input border border-border bg-white object-contain" loading="lazy" />
+                      {:else}
+                        <span class="text-xs text-muted-foreground">None in the catalogue</span>
+                      {/if}
+                    </TableCell>
+                  {/if}
                 </TableRow>
               {/each}
             </TableBody>

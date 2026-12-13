@@ -267,6 +267,18 @@ describe('SetupTab', () => {
       expect(within(card()).queryByRole('table')).toBeNull();
     });
 
+    it('says the stock is from SpoolSync, with no photos and no Materials button', async () => {
+      await show(
+        { materials_source: 'spoolsync' },
+        { ready: true, choices: [choice({ name: 'PLA Basic Black', id: 'f1', spools: 2, grams: 1600 })] },
+      );
+
+      expect(within(card()).getByText('From SpoolSync')).toBeInTheDocument();
+      expect(within(card()).queryByRole('button', { name: 'Open Materials' })).toBeNull();
+      expect(within(card()).queryByRole('columnheader', { name: 'Photo' })).toBeNull();
+      expect(within(within(card()).getAllByRole('row')[1]!).getAllByRole('cell')).toHaveLength(4);
+    });
+
     it('offers to open the Materials extension', async () => {
       await show();
 
