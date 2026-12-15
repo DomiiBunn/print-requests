@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Without Prusa's Materials extension, the form offers the spools of the
-  SpoolSync extension.
+- The SpoolSync extension is an alternative spool source: without Prusa's
+  Materials extension, the form offers its spools.
 
 ## 0.1.3
 
